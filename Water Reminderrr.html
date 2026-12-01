@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water Reminder | Geostatis Site</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--indigo:#2200ff;--navy:#090042;--blue:#607dff;--mist:#e8ebf7;--lav:#8a82d6;--paper:#fdfdff;--ink:#1d1b3a}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{font-family:'DM Sans',system-ui,sans-serif;color:var(--ink);background:var(--paper);line-height:1.55}
+h1,h2,h3,.bebas{font-family:'Bebas Neue','Arial Narrow',Impact,sans-serif;font-weight:400;color:var(--navy);letter-spacing:.02em;line-height:1}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+[hidden]{display:none!important}
+
+/* ===== splash screen transformasi geometri ===== */
+#splash{position:fixed;inset:0;z-index:10;display:grid;place-items:center;overflow:hidden;transition:opacity .6s;
+ background:radial-gradient(ellipse at 50% 125%,#c4cfe8,transparent 60%),radial-gradient(ellipse at 50% -25%,#d9e0ef,transparent 55%),var(--paper)}
+#splash.out{opacity:0;pointer-events:none}
+#wipe{position:absolute;inset:0;z-index:2;background:var(--indigo);transform:translateY(-101%);transition:transform 1s cubic-bezier(.76,0,.24,1)}
+#splash.wipe #wipe{transform:none}
+.wrap{display:flex;flex-direction:column;align-items:center;gap:6px;width:min(560px,92vw)}
+#stage{width:100%;height:auto}
+#stage polygon{fill:none;stroke:var(--indigo);stroke-width:6;vector-effect:non-scaling-stroke;stroke-linejoin:miter;
+ transition:transform 1.2s cubic-bezier(.65,0,.2,1),opacity .7s ease,fill .8s ease}
+#stage polygon.ghost{opacity:.4}
+#stage polygon.solid{fill:var(--indigo);stroke:var(--paper);stroke-width:2}
+#stage text{font-family:'Bebas Neue',Impact,sans-serif;fill:var(--navy);text-anchor:middle;transition:opacity .4s}
+#axis{stroke:var(--lav);stroke-width:2;stroke-dasharray:6 6;opacity:0;transition:opacity .5s}
+#pv{fill:var(--indigo);opacity:0;transition:opacity .4s}
+.skip{position:absolute;right:20px;top:18px;z-index:3;background:none;border:2px solid var(--indigo);color:var(--indigo);padding:6px 16px;border-radius:99px;font-weight:700}
+.skip:hover{background:var(--indigo);color:#fff}
+
+/* ===== aplikasi ===== */
+#app{min-height:100vh;display:grid;grid-template-rows:auto 1fr 14px}
+header{background:var(--indigo);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px clamp(16px,4vw,48px)}
+.brand{font-family:'Bebas Neue',Impact,sans-serif;font-size:30px;color:#fff;letter-spacing:.03em}
+nav{display:flex;gap:4px}
+nav button{background:none;border:0;border-bottom:3px solid transparent;color:#c9c4ff;font-family:'Bebas Neue',Impact,sans-serif;font-size:23px;padding:4px 14px;letter-spacing:.03em}
+nav button:hover{color:#fff}
+nav button[aria-current=page]{color:#fff;border-color:#fff}
+.bar{background:var(--indigo)}
+main{display:grid;grid-template-columns:minmax(200px,36%) 1fr;gap:clamp(20px,5vw,72px);padding:clamp(24px,5vw,56px) clamp(16px,7vw,110px);align-items:start}
+.drop{position:sticky;top:24px;max-width:340px;width:100%;justify-self:center;aspect-ratio:1/1.05}
+.drop .big{position:absolute;left:12%;top:4%;width:62%;filter:drop-shadow(8px 12px 10px rgba(21,0,166,.2))}
+.drop .s{position:absolute;filter:drop-shadow(5px 7px 6px rgba(21,0,166,.2))}
+.s1{right:6%;top:10%;width:20%}
+.s2{left:0;bottom:2%;width:17%}
+#lvl{transition:transform 1.1s cubic-bezier(.4,0,.2,1)}
+.wave{animation:wv 3.4s linear infinite}
+@keyframes wv{to{transform:translateX(-100px)}}
+.panel{min-width:0}
+.view{animation:in .6s cubic-bezier(.22,1,.36,1) both}
+@keyframes in{from{opacity:0;transform:translateY(14px)}}
+h1{font-size:clamp(46px,7vw,88px)}
+h2{font-size:34px;margin-bottom:8px}
+.lead{margin:14px 0 22px;max-width:46ch;color:#3b3868}
+.field{display:flex;align-items:center;max-width:420px;border:2px solid #8a8aa8;border-radius:10px;background:#fff;padding:0 16px}
+.field:focus-within{border-color:var(--indigo)}
+.field input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:17px;padding:15px 0}
+.field span{color:#6b6990}
+#err{color:#a11;min-height:1.6em;margin:6px 0}
+.cta{display:block;width:100%;max-width:420px;border:0;border-radius:10px;background:var(--lav);color:#fff;font-family:'Bebas Neue',Impact,sans-serif;font-size:28px;letter-spacing:.05em;padding:10px;box-shadow:0 6px 14px rgba(21,0,166,.18);transition:background .2s,transform .15s}
+.cta:hover{background:var(--indigo)}
+.cta:active{transform:scale(.98)}
+#v-proses{text-align:center}
+#loader{width:min(220px,60vw);margin-top:18px}
+#loader polygon{fill:var(--indigo);stroke:var(--paper);stroke-width:2;animation:pop .45s cubic-bezier(.3,1.4,.5,1) both}
+#loader g.spin{animation:spin 2.6s ease-in-out both}
+@keyframes pop{from{transform:scale(.2);opacity:0}}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(240deg)}}
+.big-num{font-family:'Bebas Neue',Impact,sans-serif;font-size:clamp(52px,8vw,92px);color:var(--indigo);line-height:1;margin-top:10px}
+.big-num small{font-size:.38em;color:#6b6990;margin:0 .15em}
+.meter{height:16px;border-radius:99px;background:var(--mist);overflow:hidden;max-width:520px;margin:12px 0}
+.meter i{display:block;height:100%;width:0;background:var(--blue);border-radius:99px;transition:width 1s cubic-bezier(.4,0,.2,1)}
+.chip{display:inline-block;border-radius:99px;padding:3px 14px;font-weight:700;font-size:15px;background:var(--mist);color:var(--indigo)}
+.chip.k{background:#fff1d6;color:#7a4a00}.chip.c{background:#dff5e8;color:#0d5a2f}.chip.b{background:#ffe3e3;color:#8a1c1c}
+#says{margin:12px 0 20px;max-width:56ch}
+.why{max-width:56ch;margin:0 0 22px;padding:14px 18px;border-left:6px solid var(--blue);background:var(--mist);border-radius:0 12px 12px 0}
+.why h2{font-size:28px;margin-bottom:4px}
+.custom{display:flex;gap:10px;max-width:520px}
+.custom .field{flex:1}
+.custom .cta{width:auto;padding:8px 22px}
+#mlerr{color:#a11;min-height:1.6em;margin:4px 0 6px}
+.add{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.add button{border:2px solid var(--indigo);background:#fff;color:var(--indigo);border-radius:10px;padding:9px 18px;font-weight:700;transition:background .2s,color .2s}
+.add button:hover{background:var(--indigo);color:#fff}
+.add button.ghost{border-color:#b9b6d6;color:#55527f}
+.remind{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:22px 0 10px;padding:12px 16px;border-radius:12px;background:var(--mist);max-width:520px}
+.remind b{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:32px;color:var(--indigo);letter-spacing:.04em}
+.remind select{margin-left:auto;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid #9a97c4;background:#fff}
+#log{list-style:none;padding:0;max-width:520px;font-size:15px;color:#3b3868}
+#log li{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--mist)}
+#toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,30px);background:var(--navy);color:#fff;padding:12px 22px;border-radius:12px;opacity:0;pointer-events:none;transition:all .4s;z-index:5;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:760px){
+ main{grid-template-columns:1fr}
+ .drop{position:relative;top:0;max-width:240px}
+}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}.wave{animation:none}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<path id="dropP" d="M50 4C50 4 8 62 8 92a42 42 0 0 0 84 0C92 62 50 4 50 4Z"/>
+<clipPath id="cp"><use href="#dropP"/></clipPath>
+</defs></svg>
+
+<!-- splash screen -->
+<div id="splash">
+ <button id="skip" class="skip">Lewati</button>
+ <div class="wrap">
+  <svg id="stage" viewBox="-200 -140 400 280" aria-hidden="true">
+   <line id="axis" x1="-170" x2="170" y1="20" y2="20"/>
+   <circle id="pv" r="5" cx="0" cy="30"/>
+   <text id="tA" x="-120" y="-38" font-size="36">WATER</text>
+   <text id="tB" x="-120" y="84" font-size="28">REMINDER!!</text>
+  </svg>
+ </div>
+ <div id="wipe"></div>
+</div>
+
+<div id="app">
+ <header>
+  <span class="brand">Water Reminder</span>
+  <nav aria-label="Menu utama">
+   <button data-go="hitung">Hitung</button>
+   <button data-go="hasil">Hasil</button>
+  </nav>
+ </header>
+
+ <main>
+  <figure class="drop">
+   <svg class="big" viewBox="0 0 100 140" role="img" aria-label="Indikator air dalam tubuh">
+    <use href="#dropP" fill="#dfe4fb"/>
+    <g clip-path="url(#cp)"><g id="lvl" style="transform:translateY(140px)"><g class="wave">
+     <path d="M-100 0q25-7 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0V160H-100Z" fill="#4466ff"/>
+    </g></g></g>
+   </svg>
+   <svg class="s s1" viewBox="0 0 100 140" aria-hidden="true"><use href="#dropP" fill="#4466ff"/></svg>
+   <svg class="s s2" viewBox="0 0 100 140" aria-hidden="true"><use href="#dropP" fill="#4466ff"/></svg>
+  </figure>
+
+  <div class="panel">
+   <section id="v-hitung" class="view">
+    <h1>Ayo hitung!</h1>
+    <p class="lead">Masukkan berat badanmu!</p>
+    <label class="field" for="bb"><input id="bb" type="number" min="10" max="300" step="0.1" inputmode="decimal" placeholder="Masukan Berat Badan Mu!"><span>kg</span></label>
+    <p id="err" role="alert"></p>
+    <button id="mulai" class="cta">MULAI!</button>
+   </section>
+
+   <section id="v-proses" class="view" hidden>
+    <h1>Memproses</h1>
+    <svg id="loader" viewBox="-70 -70 140 140" aria-hidden="true"></svg>
+   </section>
+
+   <section id="v-hasil" class="view" hidden>
+    <h1>Hasil</h1>
+    <p class="big-num"><span id="drunk">0</span><small>dari</small><span id="target">0</span><small>ml</small></p>
+    <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Capaian air minum"><i id="fill"></i></div>
+    <span id="status" class="chip"></span>
+    <p id="says"></p>
+    <div class="why">
+     <h2>Kok Segini?</h2>
+     <p id="why"></p>
+    </div>
+    <div class="custom">
+     <label class="field" for="ml"><input id="ml" type="number" min="1" max="5000" step="1" inputmode="numeric" placeholder="Berapa ml yang kamu minum?"><span>ml</span></label>
+     <button id="tambah" class="cta">TAMBAH</button>
+    </div>
+    <p id="mlerr" role="alert"></p>
+    <div class="add">
+     <button data-ml="100">+ 100 ml</button>
+     <button data-ml="250">+ 250 ml</button>
+     <button data-ml="500">+ 500 ml</button>
+     <button id="undo" class="ghost">Batalkan</button>
+     <button id="reset" class="ghost">Reset</button>
+    </div>
+    <div class="remind">
+     <span>Minum Selanjutnya</span><b id="cd">--:--</b>
+     <select id="iv" aria-label="Jarak pengingat">
+      <option value="60">Tiap 60 menit</option><option value="45">Tiap 45 menit</option>
+      <option value="30">Tiap 30 menit</option><option value="1">Tiap 1 menit</option>
+     </select>
+    </div>
+    <ul id="log"></ul>
+   </section>
+
+  </div>
+ </main>
+ <div class="bar"></div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const NS = 'http://www.w3.org/2000/svg';
+
+/* ---------- data ---------- */
+const today = new Date().toDateString();
+let S = { bb: 0, drunk: 0, log: [], day: today };
+try {
+  const o = JSON.parse(localStorage.getItem('wr-state') || 'null');
+  if (o) { S = o.day === today ? o : { bb: o.bb, drunk: 0, log: [], day: today }; }
+} catch (e) {}
+const save = () => { try { localStorage.setItem('wr-state', JSON.stringify(S)); } catch (e) {} };
+
+/* ---------- splash: translasi, refleksi, dilatasi, rotasi ---------- */
+const stage = $('#stage');
+let live = true, finished = false;
+const step = async ms => { await wait(ms); if (!live) throw 0; };
+
+function tri(cls) {
+  const p = document.createElementNS(NS, 'polygon');
+  p.setAttribute('points', '-30,-52 30,-52 0,0');   // ujung segitiga di titik (0,0)
+  if (cls) p.setAttribute('class', cls);
+  stage.appendChild(p);
+  return p;
+}
+const tf = (el, x, y, r, sx, sy = sx) =>
+  el.style.transform = `translate(${x}px,${y}px) rotate(${r}deg) scale(${sx},${sy})`;
+function spawn(from, cls) {                         // salinan di posisi yang sama
+  const c = tri(cls);
+  c.style.transform = from.style.transform;
+  c.style.opacity = 0;
+  c.getBoundingClientRect();                        // paksa browser membaca posisi awal
+  return c;
+}
+
+async function intro() {
+  const t = tri();
+  tf(t, -120, 44, 0, 1.4);
+  await step(1400);
+
+  // translasi
+  $('#tA').style.opacity = 0; $('#tB').style.opacity = 0;
+  tf(t, 0, -8, 0, 1.4);
+  await step(1300);
+
+  // refleksi terhadap sumbu y = 20
+  $('#axis').style.opacity = 1;
+  const r = spawn(t, 'ghost');
+  tf(r, 0, 48, 0, 1.4, -1.4); r.style.opacity = 1;
+  await step(1500);
+
+  // dilatasi dengan pusat di ujung segitiga
+  r.style.opacity = 0; $('#axis').style.opacity = 0;
+  tf(t, 0, 30, 0, 1.4);
+  $('#pv').style.opacity = 1;
+  const d1 = spawn(t, 'ghost'), d2 = spawn(t, 'ghost');
+  tf(d1, 0, 30, 0, 0.7); tf(d2, 0, 30, 0, 2.1);
+  d1.style.opacity = d2.style.opacity = 1;
+  await step(1600);
+
+  // rotasi 60 derajat sebanyak lima kali
+  d1.style.opacity = d2.style.opacity = 0;
+  $('#pv').style.opacity = 0;
+  tf(t, 0, 0, 0, 1.5);
+  await step(900);
+  const all = [t];
+  for (let k = 1; k < 6; k++) {
+    const c = spawn(t); c.style.opacity = 1; all.push(c);
+    tf(c, 0, 0, k * 60, 1.5);
+    await step(150);
+  }
+  await step(1200);
+  all.forEach(p => p.classList.add('solid'));
+  await step(1000);
+  finish();
+}
+
+async function finish() {
+  if (finished) return;
+  finished = true;
+  const sp = $('#splash');
+  sp.classList.add('wipe');
+  await wait(1000);
+  go('hitung');
+  sp.classList.add('out');
+  await wait(700);
+  sp.remove();
+}
+$('#skip').onclick = () => { live = false; finish(); };
+intro().catch(() => finish());
+
+/* ---------- navigasi ---------- */
+let view = 'hitung';
+function go(v) {
+  if (v === 'hasil' && !S.bb) { v = 'hitung'; $('#err').textContent = 'Isi berat badan dulu supaya hasilnya bisa dihitung.'; }
+  view = v;
+  $$('.view').forEach(e => e.hidden = e.id !== 'v-' + v);
+  $$('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.go === v ? 'page' : 'false'));
+  draw();
+}
+$$('nav button').forEach(b => b.onclick = () => go(b.dataset.go));
+
+/* ---------- hitung dan loading ---------- */
+const loader = $('#loader');
+for (let k = 0; k < 6; k++) {                        // enam segitiga membentuk segi enam
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('transform', `rotate(${k * 60})`);
+  const p = document.createElementNS(NS, 'polygon');
+  p.setAttribute('points', '-30,-52 30,-52 0,0');
+  p.style.animationDelay = (k * 0.25) + 's';
+  g.appendChild(p); loader.appendChild(g);
+}
+async function mulai() {
+  const v = parseFloat($('#bb').value);
+  if (!(v >= 10 && v <= 300)) { $('#err').textContent = 'Berat badan harus antara 10 sampai 300 kg.'; return; }
+  $('#err').textContent = '';
+  S.bb = v; save();
+  loader.style.animation = 'none'; loader.getBoundingClientRect(); loader.style.animation = '';
+  go('proses');
+  await wait(2600);
+  go('hasil');
+  nextAt = Date.now() + iv() * 60000;
+}
+$('#mulai').onclick = mulai;
+$('#bb').addEventListener('keydown', e => { if (e.key === 'Enter') mulai(); });
+if (S.bb) $('#bb').value = S.bb;
+
+/* ---------- kondisi hidrasi ---------- */
+function kondisi(p) {
+  if (p < 40)  return { n: 'Kurang cairan', c: 'k', a: 2, t: 'Plasma darah mulai pekat. Osmoreseptor di hipotalamus aktif, hipofisis posterior melepas ADH, dan ginjal menahan air sehingga urine menjadi pekat. Minumlah sekarang.' };
+  if (p < 80)  return { n: 'Hampir cukup', c: '', a: 3, t: 'Tubuh sedang menyeimbangkan cairan. Pelepasan ADH berkurang pelan-pelan dan rasa haus mulai reda. Lanjutkan minum sedikit demi sedikit.' };
+  if (p < 130) return { n: 'Cukup', c: 'c', a: 4, t: 'Cairan tubuh stabil. Kadar ADH rendah dan ginjal mengeluarkan urine yang jernih. Homeostasis cairan terjaga.' };
+  return { n: 'Berlebihan', c: 'b', a: 4, t: 'Air yang masuk melebihi kebutuhan. Pelepasan ADH ditekan dan ginjal membuang kelebihan air sebagai urine encer. Tahan dulu minumnya.' };
+}
+
+/* ---------- tampilan ---------- */
+function tween(el, to) {
+  const from = +el.textContent || 0, t0 = performance.now();
+  const f = n => {
+    const k = Math.min((n - t0) / 800, 1);
+    el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
+}
+function draw() {
+  const target = Math.round(S.bb * 35);
+  const pct = target ? S.drunk / target * 100 : 0;
+  const lvl = (view === 'hitung' || view === 'proses') ? 100 : Math.min(pct, 100);
+  $('#lvl').style.transform = `translateY(${134 - 130 * lvl / 100}px)`;
+  tween($('#drunk'), S.drunk);
+  tween($('#target'), target);
+  $('#fill').style.width = Math.min(pct, 100) + '%';
+  $('.meter').setAttribute('aria-valuenow', Math.round(pct));
+  const k = kondisi(pct);
+  const st = $('#status');
+  st.textContent = k.n + ' (' + Math.round(pct) + '%)';
+  st.className = 'chip ' + k.c;
+  $('#says').textContent = k.t;
+  $('#why').textContent = 'Tubuh terus kehilangan air lewat urine, keringat, napas, dan feses. Air itu harus diganti supaya plasma darah tidak pekat dan cairan tubuh tetap seimbang (homeostasis). Patokan umumnya 30 sampai 40 ml untuk tiap kilogram berat badan. Dengan 35 ml dan berat badanmu ' + S.bb + ' kg, targetmu ' + target.toLocaleString('id-ID') + ' ml per hari. Angka ini perkiraan, kebutuhan nyata bergantung pada aktivitas dan cuaca.';
+  const ul = $('#log'); ul.textContent = '';
+  S.log.slice(-5).reverse().forEach(x => {
+    const li = document.createElement('li');
+    const a = document.createElement('span'), b = document.createElement('b');
+    a.textContent = x.t; b.textContent = '+' + x.ml + ' ml';
+    li.append(a, b); ul.appendChild(li);
+  });
+}
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3800);
+}
+function tambahAir(ml) {
+  S.drunk += ml;
+  S.log.push({ ml, t: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) });
+  save(); draw();
+  nextAt = Date.now() + iv() * 60000;
+  const p = S.drunk / (S.bb * 35) * 100;
+  if (p >= 130) toast('Air sudah berlebihan loh!');
+  else if (p >= 80 && p - ml / (S.bb * 35) * 100 < 80) toast('Kebutuhan air hari ini sudah tercukupi loh!');
+}
+$$('[data-ml]').forEach(b => b.onclick = () => tambahAir(+b.dataset.ml));
+function tambahManual() {
+  const v = Math.round(parseFloat($('#ml').value));
+  if (!(v >= 1 && v <= 5000)) { $('#mlerr').textContent = 'Isi jumlah cairan antara 1 sampai 5000 ml.'; return; }
+  $('#mlerr').textContent = '';
+  tambahAir(v);
+  $('#ml').value = '';
+}
+$('#tambah').onclick = tambahManual;
+$('#ml').addEventListener('keydown', e => { if (e.key === 'Enter') tambahManual(); });
+$('#undo').onclick = () => {
+  const x = S.log.pop();
+  if (x) { S.drunk -= x.ml; save(); draw(); }
+};
+$('#reset').onclick = () => { S.drunk = 0; S.log = []; save(); draw(); };
+
+/* ---------- pengingat ---------- */
+const iv = () => +$('#iv').value;
+let nextAt = Date.now() + 60 * 60000;
+$('#iv').onchange = () => nextAt = Date.now() + iv() * 60000;
+setInterval(() => {
+  if (!S.bb) { $('#cd').textContent = '--:--'; return; }
+  let ms = nextAt - Date.now();
+  if (ms <= 0) {
+    toast('Ayo! Minum lagi!');
+    nextAt = Date.now() + iv() * 60000;
+    ms = iv() * 60000;
+  }
+  const s = Math.ceil(ms / 1000);
+  $('#cd').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}, 1000);
+
+draw();
+</script>
+</body>
+</html>
